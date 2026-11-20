@@ -15,13 +15,8 @@ import {
   Check,
 } from "lucide-react";
 import { api, Brand, Dialog, Login, Postcard } from "./shared";
-const homes = [
-  "Домик у ёлки",
-  "Пряничная лавка",
-  "Дом фонарщика",
-  "Рождественская почта",
-  "Звёздный дом",
-];
+import { homes, sections, sectionOf } from "../lib/streets";
+import { Challenge } from "./challenge";
 const charms = [TreePine, Star, Gift, Snowflake, Heart, Sparkles];
 const locked = Array(31).fill("locked");
 export default function Street() {
@@ -64,6 +59,10 @@ export default function Street() {
     setCard(null);
     if (!auth) {
       setModal("login");
+      return;
+    }
+    if (status.gates?.[sectionOf(d)]) {
+      setModal("challenge");
       return;
     }
     if (!["ready", "opened"].includes(s)) {
@@ -230,6 +229,14 @@ export default function Street() {
               <div className="house-label">
                 <House size={15} />
                 {home}
+                {status.gates?.[h] && (
+                  <button
+                    className="challenge-link"
+                    onClick={() => choose(h * 6 + 1, "challenge")}
+                  >
+                    Задание на пароль
+                  </button>
+                )}
               </div>
               <div className="windows">
                 {row.map((s, j) => {
@@ -255,6 +262,7 @@ export default function Street() {
                         homes[Math.floor(i / 6)] +
                         ", " +
                         {
+                          challenge: "нужен пароль улочки",
                           locked: "закрыто",
                           opened: "открыто",
                           ready: "доступно",
@@ -304,7 +312,10 @@ export default function Street() {
               <small>
                 {
                   {
-                    locked: "Откроется 31 декабря",
+                    challenge: "Задание на пароль",
+                    locked: status.gates?.[5]
+                      ? "Задание на пароль"
+                      : "Откроется 31 декабря",
                     waiting: "Сюрпризы готовятся",
                     ready: "Открыть подарки",
                     opened: "Посмотреть подарки",
@@ -339,6 +350,21 @@ export default function Street() {
               onSuccess={async () => {
                 await refresh();
                 setModal("");
+              }}
+            />
+          ) : modal === "challenge" ? (
+            <Challenge
+              day={day}
+              name={sections[sectionOf(day)]}
+              onUnlock={async () => {
+                const data = await api("status");
+                setStatus(data);
+                const state = data.days[day - 1];
+                if (["ready", "opened"].includes(state)) {
+                  setCard(await api("card", { day, method: "POST" }));
+                  setModal("card");
+                  await refresh();
+                } else setModal(state);
               }}
             />
           ) : modal === "card" && card ? (

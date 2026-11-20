@@ -3,23 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { Eye, Gift, Save } from "lucide-react";
 import { api, Brand, Dialog, Login, Postcard } from "../shared";
 
-async function prepare(file) {
-  if (!file.type.startsWith("image/")) throw new Error("Выберите изображение.");
-  if (file.size <= 4 * 1024 * 1024) return file;
-  const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(bitmap.width * scale);
-  canvas.height = Math.round(bitmap.height * scale);
-  canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  bitmap.close();
-  const blob = await new Promise((resolve) =>
-    canvas.toBlob(resolve, "image/jpeg", 0.85),
-  );
-  if (!blob || blob.size > 4 * 1024 * 1024)
-    throw new Error("Выберите фотографию меньшего размера.");
-  return new File([blob], "photo.jpg", { type: "image/jpeg" });
-}
+import { prepare } from "../../lib/prepare-photo";
 const newGift = () => ({
   id: crypto.randomUUID(),
   text: "",
@@ -194,6 +178,19 @@ export default function Editor() {
         ) : (
           <div className="workbench">
             <h1>Мастерская открыток</h1>
+            <a
+              className="challenge-link"
+              href="/editor/streets"
+              onClick={(e) => {
+                if (
+                  dirty &&
+                  !window.confirm("Перейти без сохранения открытки?")
+                )
+                  e.preventDefault();
+              }}
+            >
+              Пароли и задания улочек →
+            </a>
             <label>
               День календаря
               <select

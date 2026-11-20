@@ -1,9 +1,15 @@
-import { createHmac, timingSafeEqual, createHash } from "node:crypto";
+import {
+  randomUUID,
+  createHmac,
+  timingSafeEqual,
+  createHash,
+} from "node:crypto";
 import { NextResponse } from "next/server";
 import sharp from "sharp";
 import { read, save, record } from "../../../lib/store";
 import { calendarDay } from "../../../lib/calendar";
 
+import { sections, sectionOf } from "../../../lib/streets";
 export const dynamic = "force-dynamic";
 const headers = {
   "Cache-Control": "private, no-store",
@@ -84,6 +90,101 @@ function publicCard(card, day, admin) {
     published: !!card?.published,
   };
 }
+const gateKey = (index) => "street-gates/" + index + ".json";
+function mac(...parts) {
+  return createHmac("sha256", process.env.SESSION_SECRET)
+    .update(JSON.stringify(parts))
+    .digest("hex");
+}
+const normalizeAnswer = (value) =>
+  value.normalize("NFC").trim().toLocaleLowerCase("ru").replaceAll("ё", "е");
+function needsAnswer(req, index, gate) {
+  return (
+    !!gate?.digest &&
+    !same(
+      req.cookies.get("street_" + index)?.value || "",
+      mac("grant", index, gate.digest),
+    )
+  );
+}
+async function challengeRequest(req, action, post, editor, day, gate) {
+  const index = sectionOf(day);
+  const photoUrl = gate?.image
+    ? "/api/advent?action=challenge-image&day=" +
+      day +
+      (editor ? "&editor=1" : "") +
+      "&v=" +
+      gate.image.slice(7, 19)
+    : "";
+  if (action === "challenge" && !post)
+    return json({
+      text: gate?.text || "",
+      image: photoUrl,
+      enabled: !!gate?.digest,
+    });
+  if (action === "challenge-image" && !post && gate?.image) {
+    const bytes = await read(gate.image);
+    return bytes
+      ? new Response(bytes, {
+          headers: { ...headers, "Content-Type": "image/webp" },
+        })
+      : json({}, 404);
+  }
+  if (action === "challenge-save" && editor && post) {
+    const form = await req.formData(),
+      answer = String(form.get("answer") || "").trim(),
+      text = String(form.get("text") || "").trim();
+    const enabled = form.get("enabled") === "1";
+    if (
+      text.length > 12000 ||
+      answer.length > 200 ||
+      (enabled && !gate?.digest && !answer)
+    )
+      return json(
+        {
+          error: "Укажите пароль до 200 символов и задание до 12 000 символов.",
+        },
+        400,
+      );
+    let image = form.get("remove") === "1" ? null : gate?.image || null;
+    const file = form.get("file");
+    if (file && typeof file !== "string" && file.size) {
+      image = await storePhoto(file);
+      if (typeof image !== "string") return image;
+    }
+    const salt = answer ? randomUUID() : gate?.salt || null;
+    const digest = enabled
+      ? answer
+        ? mac("answer", index, salt, normalizeAnswer(answer))
+        : gate.digest
+      : null;
+    await save(gateKey(index), JSON.stringify({ text, image, salt, digest }));
+    return json({ ok: true });
+  }
+  if (action === "challenge-unlock" && post && !editor) {
+    const { answer } = await req.json();
+    if (!gate?.digest) return json({ ok: true });
+    if (
+      typeof answer !== "string" ||
+      answer.length > 200 ||
+      !same(
+        mac("answer", index, gate.salt, normalizeAnswer(answer)),
+        gate.digest,
+      )
+    )
+      return json({ error: "Пароль не подошёл. Попробуй ещё раз." }, 403);
+    const res = json({ ok: true });
+    res.cookies.set("street_" + index, mac("grant", index, gate.digest), {
+      httpOnly: true,
+      sameSite: "strict",
+      secure: !!process.env.VERCEL || req.nextUrl.protocol === "https:",
+      maxAge: 60 * 86400,
+      path: "/",
+    });
+    return res;
+  }
+  return json({}, 404);
+}
 async function handle(req, post) {
   const p = req.nextUrl.searchParams,
     action = p.get("action"),
@@ -116,18 +217,38 @@ async function handle(req, post) {
   if (!signedIn(req, role)) return json({ error: "Введите пароль." }, 401);
   const today = calendarDay();
   if (action === "status" && !post) {
+    const gates = editor
+      ? []
+      : await Promise.all(
+          sections.map(async (_, index) =>
+            needsAnswer(req, index, await record(gateKey(index))),
+          ),
+        );
     const days = await Promise.all(
       Array.from({ length: 31 }, async (_, i) => {
         const d = i + 1;
         if (!editor && d > today) return "locked";
+        if (!editor && gates[sectionOf(d)]) return "challenge";
         const card = await record(key(d));
         if (!card?.published) return editor && card ? "draft" : "waiting";
         return !editor && (await record(opened(d))) ? "opened" : "ready";
       }),
     );
-    return json({ today, days });
+    return json({ today, days, gates });
   }
   if (!Number.isInteger(day) || day < 1 || day > 31) return json({}, 400);
+  const index = sectionOf(day);
+  if (action?.startsWith("challenge"))
+    return challengeRequest(
+      req,
+      action,
+      post,
+      editor,
+      day,
+      await record(gateKey(index)),
+    );
+  if (!editor && needsAnswer(req, index, await record(gateKey(index))))
+    return json({ error: "Введите пароль улочки." }, 403);
   if (!editor && day > today) return json({}, 404);
   const card = await record(key(day));
   if (editor && day === 31 && post && action === "upload") {
