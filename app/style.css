@@ -49,6 +49,10 @@ button:disabled {
   opacity: 0.65;
 }
 .night {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  min-height: 100vh;
+  min-height: 100dvh;
   position: relative;
   isolation: isolate;
   overflow: hidden;
@@ -137,7 +141,10 @@ nav > span {
   position: relative;
   padding-top: 54px;
   padding-bottom: 56px;
-  min-height: 410px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
 }
 .eyebrow {
   gap: 11px;
@@ -221,7 +228,7 @@ h3 {
 }
 @keyframes fall {
   to {
-    transform: translate(48px, 570px);
+    transform: translate(48px, calc(100vh + 10px));
   }
 }
 .quiet *,
@@ -593,9 +600,6 @@ body:has(dialog[open]) {
   .window {
     aspect-ratio: 1;
   }
-  .hero {
-    min-height: 380px;
-  }
   .night-art {
     background-position: 62% 55%;
   }
@@ -625,7 +629,6 @@ body:has(dialog[open]) {
   .hero {
     padding-top: 40px;
     padding-bottom: 33px;
-    min-height: 355px;
   }
   .hero h1 {
     font-size: 66px;
@@ -1033,4 +1036,11 @@ body:has(dialog[open]) {
   border: 1px solid #bbb4a2;
   border-radius: 7px;
   background: #fffdf8;
+}
+
+@media (orientation: landscape) and (max-height: 520px) {
+  .night header { height: 48px; }
+  .hero { padding-block: 12px; }
+  .hero h1 { font-size: clamp(36px, 11vh, 56px); margin-block: 8px; }
+  .hero p { margin: 0 0 10px; }
 }
