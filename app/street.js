@@ -1,27 +1,341 @@
-'use client';
-import {useEffect,useState,useRef} from 'react';
-import {ArrowDown,CalendarDays,ChevronRight,Gift,Heart,House,LockKeyhole,Snowflake,Sparkles,Star,TreePine,Check} from 'lucide-react';
-import {api,Brand,Dialog,Login,Postcard} from './shared';
-const homes=['Домик у ёлки','Пряничная лавка','Дом фонарщика','Рождественская почта','Звёздный дом'];
-const charms=[TreePine,Star,Gift,Snowflake,Heart,Sparkles];
-const locked=Array(30).fill('locked');
-export default function Street(){
-  const [status,setStatus]=useState({days:locked,today:0}),[auth,setAuth]=useState(false),[modal,setModal]=useState(''),[day,setDay]=useState(1),[card,setCard]=useState(null),[filter,setFilter]=useState('all'),[motion,setMotion]=useState(true),[error,setError]=useState('');
-  const busy=useRef(false);
-  async function refresh(){try{const data=await api('status');setStatus(data);setAuth(true);return true}catch(e){if(e.status!==401)throw e;setAuth(false);setStatus({days:locked,today:0});return false}}
-  useEffect(()=>{setMotion(localStorage.getItem('snow')!=='off');const check=()=>refresh().catch(e=>setError(e.message));check();const t=setInterval(check,60000);window.addEventListener('focus',check);return ()=>{clearInterval(t);window.removeEventListener('focus',check)}},[]);
-  async function choose(d,s){if(busy.current)return;setDay(d);setCard(null);if(!auth){setModal('login');return}if(!['ready','opened'].includes(s)){setModal(s);return}
-    busy.current=true;try{setCard(await api('card',{day:d,method:'POST'}));setModal('card');await refresh()}catch(e){setError(e.message)}finally{busy.current=false}}
-  function jump(){document.getElementById('street').scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});if(auth&&status.today){setFilter('all');setTimeout(()=>document.getElementById('day-'+status.today)?.focus({preventScroll:false}),350)}}
-  const opened=status.days.filter(s=>s==='opened').length;
-  return <main className={motion?'':'quiet'}><div className="night"><div className="night-art"/><div className="snow" aria-hidden="true">{Array.from({length:36},(_,i)=><i key={i} style={{left:(i*37%101)+'%',animationDelay:-(i%13)+'s',animationDuration:8+i%9+'s'}}/>)}</div>
-    <header><Brand/><nav><a href="#street">Календарь</a><span/><button className="snow-switch" onClick={()=>{localStorage.setItem('snow',motion?'off':'on');setMotion(!motion)}} aria-pressed={motion} aria-label="Анимация снега"><Snowflake size={17}/><span>Снег {motion?'вкл.':'выкл.'}</span></button></nav></header>
-    <section className="hero"><div className="eyebrow"><span/> АДВЕНТ-КАЛЕНДАРЬ · 2026</div><h1>Декабрь<br/><em>для тебя</em><b aria-hidden="true">✧</b></h1><p>Тридцать окошек, тридцать сюрпризов.<br/>Маленькое рождественское чудо каждый день.</p><button className="red" onClick={jump}><Gift size={18}/>{auth&&status.today?'К сегодняшнему окошку':'К окошкам'}<ArrowDown size={16}/></button></section></div>
-    <section id="street" className="street"><div className="street-title"><div><div className="eyebrow green"><span/> 1 — 30 ДЕКАБРЯ</div><h2>Рождественская улочка</h2></div><div className="progress"><Gift size={21}/><div>Открыто <strong>{opened} из 30</strong><div className="track"><i style={{width:opened/30*100+'%'}}/></div></div></div></div>
-    <div className="filters" aria-label="Фильтр окошек">{[['all','Все окошки',CalendarDays],['ready','Доступные',Sparkles],['opened','Открытые',Heart]].map(([k,label,Icon])=><button key={k} aria-pressed={filter===k} onClick={()=>{if(!auth&&k!=='all'){setModal('login');return}setFilter(k)}} className={filter===k?'active':''}><Icon size={15}/>{label}</button>)}</div>
-    {error&&<p role="alert">{error} <button onClick={()=>refresh().then(()=>setError('')).catch(e=>setError(e.message))}>Повторить</button></p>}
-    {homes.map((home,h)=>{const row=status.days.slice(h*6,h*6+6);if(filter!=='all'&&!row.includes(filter))return null;return <section key={home} className="house-group"><div className="house-label"><House size={15}/>{home}</div><div className="windows">{row.map((s,j)=>{const i=h*6+j;if(filter!=='all'&&filter!==s)return null;const Icon=charms[i%6];return <button className={'window tint'+((i+Math.floor(i/6))%6)+' '+s} id={'day-'+(i+1)} key={i} onClick={()=>choose(i+1,s)} aria-label={(i+1)+' декабря, '+homes[Math.floor(i/6)]+', '+({locked:'закрыто',opened:'открыто',ready:'доступно',waiting:'сюрприз готовится'}[s])}><div className="window-border"/><div className="trim" aria-hidden="true">✧ ─ ❄ ─ ✧</div><div className="pane"><Icon className="charm" size={20}/><strong>{String(i+1).padStart(2,'0')}</strong><small>ДЕКАБРЯ</small></div><div className="sill">{s==='opened'?<Check size={13}/>:s==='ready'?<Gift size={13}/>:<LockKeyhole size={12}/>}</div>{s==='waiting'&&<span className="waiting-note">Сюрприз готовится</span>}</button>})}</div></section>})}
-    {filter!=='all'&&!status.days.includes(filter)&&<p className="empty">{filter==='opened'?'Здесь появятся твои открытые окошки.':'Пока нет новых окошек.'}</p>}</section>
-    <footer><Brand/><span>1–30 декабря 2026 <Star size={12}/></span></footer>
-    {modal&&<Dialog label={modal==='login'?'Вход':'Окошко дня'} onClose={()=>setModal('')}>{modal==='login'?<Login onSuccess={async()=>{await refresh();setModal('')}}/>:modal==='card'&&card?<Postcard day={day} card={card}/>:<div className="notice"><span className="ornament">{modal==='locked'?<LockKeyhole/>:<House/>}</span><h2>{day} декабря</h2><p>{modal==='locked'?'Это окошко откроется '+day+' декабря.':'Сюрприз готовится. Загляни чуть позже.'}</p><button className="red" onClick={()=>setModal('')}>На улочку <ChevronRight size={16}/></button></div>}</Dialog>}</main>
+"use client";
+import { useEffect, useState, useRef } from "react";
+import {
+  ArrowDown,
+  CalendarDays,
+  ChevronRight,
+  Gift,
+  Heart,
+  House,
+  LockKeyhole,
+  Snowflake,
+  Sparkles,
+  Star,
+  TreePine,
+  Check,
+} from "lucide-react";
+import { api, Brand, Dialog, Login, Postcard } from "./shared";
+const homes = [
+  "Домик у ёлки",
+  "Пряничная лавка",
+  "Дом фонарщика",
+  "Рождественская почта",
+  "Звёздный дом",
+];
+const charms = [TreePine, Star, Gift, Snowflake, Heart, Sparkles];
+const locked = Array(30).fill("locked");
+export default function Street() {
+  const [status, setStatus] = useState({ days: locked, today: 0 }),
+    [auth, setAuth] = useState(false),
+    [modal, setModal] = useState(""),
+    [day, setDay] = useState(1),
+    [card, setCard] = useState(null),
+    [filter, setFilter] = useState("all"),
+    [motion, setMotion] = useState(true),
+    [error, setError] = useState("");
+  const busy = useRef(false);
+  async function refresh() {
+    try {
+      const data = await api("status");
+      setStatus(data);
+      setAuth(true);
+      return true;
+    } catch (e) {
+      if (e.status !== 401) throw e;
+      setAuth(false);
+      setStatus({ days: locked, today: 0 });
+      return false;
+    }
+  }
+  useEffect(() => {
+    setMotion(localStorage.getItem("snow") !== "off");
+    const check = () => refresh().catch((e) => setError(e.message));
+    check();
+    const t = setInterval(check, 60000);
+    window.addEventListener("focus", check);
+    return () => {
+      clearInterval(t);
+      window.removeEventListener("focus", check);
+    };
+  }, []);
+  async function choose(d, s) {
+    if (busy.current) return;
+    setDay(d);
+    setCard(null);
+    if (!auth) {
+      setModal("login");
+      return;
+    }
+    if (!["ready", "opened"].includes(s)) {
+      setModal(s);
+      return;
+    }
+    busy.current = true;
+    try {
+      setCard(await api("card", { day: d, method: "POST" }));
+      setModal("card");
+      await refresh();
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      busy.current = false;
+    }
+  }
+  function jump() {
+    document.getElementById("street").scrollIntoView({
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? "instant"
+        : "smooth",
+    });
+    if (auth && status.today) {
+      setFilter("all");
+      setTimeout(
+        () =>
+          document
+            .getElementById("day-" + status.today)
+            ?.focus({ preventScroll: false }),
+        350,
+      );
+    }
+  }
+  const opened = status.days.filter((s) => s === "opened").length;
+  return (
+    <main className={motion ? "" : "quiet"}>
+      <div className="night">
+        <div className="night-art" />
+        <div className="snow" aria-hidden="true">
+          {Array.from({ length: 36 }, (_, i) => (
+            <i
+              key={i}
+              style={{
+                left: ((i * 37) % 101) + "%",
+                animationDelay: -(i % 13) + "s",
+                animationDuration: 8 + (i % 9) + "s",
+              }}
+            />
+          ))}
+        </div>
+        <header>
+          <Brand />
+          <nav>
+            <a href="#street">Календарь</a>
+            <span />
+            <button
+              className="snow-switch"
+              onClick={() => {
+                localStorage.setItem("snow", motion ? "off" : "on");
+                setMotion(!motion);
+              }}
+              aria-pressed={motion}
+              aria-label="Анимация снега"
+            >
+              <Snowflake size={17} />
+              <span>Снег {motion ? "вкл." : "выкл."}</span>
+            </button>
+          </nav>
+        </header>
+        <div className="lights" aria-hidden="true">
+          {Array.from({ length: 14 }, (_, i) => (
+            <i
+              key={i}
+              style={{
+                animationDelay: (i % 4) * -0.6 + "s",
+                marginTop: Math.sin((i / 13) * Math.PI) * 24 + "px",
+              }}
+            />
+          ))}
+        </div>
+        <section className="hero">
+          <div className="eyebrow">
+            <span /> АДВЕНТ-КАЛЕНДАРЬ · 2026
+          </div>
+          <h1>
+            Декабрь
+            <br />
+            <em>для тебя</em>
+            <b aria-hidden="true">✧</b>
+          </h1>
+          <p>
+            Тридцать окошек, тридцать сюрпризов.
+            <br />
+            Маленькое рождественское чудо каждый день.
+          </p>
+          <button className="red" onClick={jump}>
+            <Gift size={18} />
+            {auth && status.today ? "К сегодняшнему окошку" : "К окошкам"}
+            <ArrowDown size={16} />
+          </button>
+        </section>
+      </div>
+      <section id="street" className="street">
+        <div className="street-title">
+          <div>
+            <div className="eyebrow green">
+              <span /> 1 — 30 ДЕКАБРЯ
+            </div>
+            <h2>Рождественская улочка</h2>
+          </div>
+          <div className="progress">
+            <Gift size={21} />
+            <div>
+              Открыто <strong>{opened} из 30</strong>
+              <div className="track">
+                <i style={{ width: (opened / 30) * 100 + "%" }} />
+              </div>
+            </div>
+          </div>
+        </div>
+        <div className="filters" aria-label="Фильтр окошек">
+          {[
+            ["all", "Все окошки", CalendarDays],
+            ["ready", "Доступные", Sparkles],
+            ["opened", "Открытые", Heart],
+          ].map(([k, label, Icon]) => (
+            <button
+              key={k}
+              aria-pressed={filter === k}
+              onClick={() => {
+                if (!auth && k !== "all") {
+                  setModal("login");
+                  return;
+                }
+                setFilter(k);
+              }}
+              className={filter === k ? "active" : ""}
+            >
+              <Icon size={15} />
+              {label}
+            </button>
+          ))}
+        </div>
+        {error && (
+          <p role="alert">
+            {error}{" "}
+            <button
+              onClick={() =>
+                refresh()
+                  .then(() => setError(""))
+                  .catch((e) => setError(e.message))
+              }
+            >
+              Повторить
+            </button>
+          </p>
+        )}
+        {homes.map((home, h) => {
+          const row = status.days.slice(h * 6, h * 6 + 6);
+          if (filter !== "all" && !row.includes(filter)) return null;
+          return (
+            <section key={home} className="house-group">
+              <div className="house-label">
+                <House size={15} />
+                {home}
+              </div>
+              <div className="windows">
+                {row.map((s, j) => {
+                  const i = h * 6 + j;
+                  if (filter !== "all" && filter !== s) return null;
+                  const Icon = charms[i % 6];
+                  return (
+                    <button
+                      className={
+                        "window tint" +
+                        ((i + h) % 6) +
+                        " " +
+                        s +
+                        (auth && i + 1 === status.today ? " today" : "")
+                      }
+                      id={"day-" + (i + 1)}
+                      key={i}
+                      onClick={() => choose(i + 1, s)}
+                      aria-label={
+                        i +
+                        1 +
+                        " декабря, " +
+                        homes[Math.floor(i / 6)] +
+                        ", " +
+                        {
+                          locked: "закрыто",
+                          opened: "открыто",
+                          ready: "доступно",
+                          waiting: "сюрприз готовится",
+                        }[s]
+                      }
+                    >
+                      <div className="window-border" />
+                      <div className="trim" aria-hidden="true">
+                        ✧ ─ ❄ ─ ✧
+                      </div>
+                      <div className="pane">
+                        <Icon className="charm" size={20} />
+                        <strong>{String(i + 1).padStart(2, "0")}</strong>
+                        <small>ДЕКАБРЯ</small>
+                      </div>
+                      <div className="sill">
+                        {s === "opened" ? (
+                          <Check size={13} />
+                        ) : s === "ready" ? (
+                          <Gift size={13} />
+                        ) : (
+                          <LockKeyhole size={12} />
+                        )}
+                      </div>
+                      {s === "waiting" && (
+                        <span className="waiting-note">Сюрприз готовится</span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          );
+        })}
+        {filter !== "all" && !status.days.includes(filter) && (
+          <p className="empty">
+            {filter === "opened"
+              ? "Здесь появятся твои открытые окошки."
+              : "Пока нет новых окошек."}
+          </p>
+        )}
+      </section>
+      <footer>
+        <Brand />
+        <span>
+          1–30 декабря 2026 <Star size={12} />
+        </span>
+      </footer>
+      {modal && (
+        <Dialog
+          label={modal === "login" ? "Вход" : "Окошко дня"}
+          onClose={() => setModal("")}
+        >
+          {modal === "login" ? (
+            <Login
+              onSuccess={async () => {
+                await refresh();
+                setModal("");
+              }}
+            />
+          ) : modal === "card" && card ? (
+            <Postcard day={day} card={card} />
+          ) : (
+            <div className="notice">
+              <span className="ornament">
+                {modal === "locked" ? <LockKeyhole /> : <House />}
+              </span>
+              <h2>{day} декабря</h2>
+              <p>
+                {modal === "locked"
+                  ? "Это окошко откроется " + day + " декабря."
+                  : "Сюрприз готовится. Загляни чуть позже."}
+              </p>
+              <button className="red" onClick={() => setModal("")}>
+                На улочку <ChevronRight size={16} />
+              </button>
+            </div>
+          )}
+        </Dialog>
+      )}
+    </main>
+  );
 }
