@@ -1044,3 +1044,19 @@ body:has(dialog[open]) {
   .hero h1 { font-size: clamp(36px, 11vh, 56px); margin-block: 8px; }
   .hero p { margin: 0 0 10px; }
 }
+
+.frost-frame { position:relative; isolation:isolate; }
+.frost-scene {transition:filter .65s ease; }
+.is-frosted {overflow:hidden;border-radius:12px;background:#899e94;}
+.is-frosted .frost-scene {filter:blur(7px) saturate(.72);pointer-events:none;}
+.frost-finale {margin-top:32px;}
+.frost-finale .final-window {margin:0;}
+.frost-gate {position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;width:100%;border:1px solid #e9f1e0b3;border-radius:inherit;color:#fff9e4;
+background:radial-gradient(ellipse at center,#193e39bc,transparent 75%),linear-gradient(122deg,#f5fff346,#345c5755 32%,#284e46a3 68%,#ffffec60);box-shadow:inset 0 0 30px #eaf6e86b;text-shadow:0 1px 5px #16362d;}
+.frost-gate:before{content:"";position:absolute;inset:6px;border:1px solid #f5edcc6e;border-radius:8px;pointer-events:none;}
+.frost-medallion{display:grid;place-items:center;height:36px;width:36px;border:1px solid #ecd59d;border-radius:50%;background:#234a42;color:#f7dfa8;}
+.frost-name{font:clamp(22px,2.5vw,36px)/1.08 Georgia,serif;}
+.frost-action{display:inline-flex;align-items:center;gap:5px;color:#224238;background:#fff2d3;font-size:12px;font-weight:700;border-radius:22px;padding:7px 13px;text-shadow:none;}
+.frost-gate:hover .frost-action,.frost-gate:focus-visible .frost-action{background:#ffe4a7;}
+.frost-gate:focus-visible{outline-offset:-4px;}
+@media(prefers-reduced-motion:reduce){.frost-scene{transition:none;}}

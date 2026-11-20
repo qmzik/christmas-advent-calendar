@@ -19,6 +19,48 @@ import { homes, sections, sectionOf } from "../lib/streets";
 import { Challenge } from "./challenge";
 const charms = [TreePine, Star, Gift, Snowflake, Heart, Sparkles];
 const locked = Array(31).fill("locked");
+function FrostedStreet({
+  sealed,
+  name,
+  day,
+  onEnter,
+  finale = false,
+  children,
+}) {
+  return (
+    <div
+      className={
+        "frost-frame" +
+        (sealed ? " is-frosted" : "") +
+        (finale ? " frost-finale" : "")
+      }
+    >
+      <div
+        className="frost-scene"
+        inert={sealed}
+        aria-hidden={sealed || undefined}
+      >
+        {children}
+      </div>
+      {sealed && (
+        <button
+          className="frost-gate"
+          onClick={onEnter}
+          aria-label={name + " — ввести пароль"}
+          id={"gate-" + sectionOf(day)}
+        >
+          <span className="frost-medallion">
+            <LockKeyhole size={20} />
+          </span>
+          <span className="frost-name">{name}</span>
+          <span className="frost-action">
+            Ввести пароль <ChevronRight size={14} />
+          </span>
+        </button>
+      )}
+    </div>
+  );
+}
 export default function Street() {
   const [status, setStatus] = useState({ days: locked, today: 0 }),
     [auth, setAuth] = useState(false),
@@ -34,7 +76,7 @@ export default function Street() {
       const data = await api("status");
       setStatus(data);
       setAuth(true);
-      return true;
+      return data;
     } catch (e) {
       if (e.status !== 401) throw e;
       setAuth(false);
@@ -58,7 +100,7 @@ export default function Street() {
     setDay(d);
     setCard(null);
     if (!auth) {
-      setModal("login");
+      setModal("gate-login");
       return;
     }
     if (status.gates?.[sectionOf(d)]) {
@@ -91,7 +133,11 @@ export default function Street() {
       setTimeout(
         () =>
           document
-            .getElementById("day-" + status.today)
+            .getElementById(
+              status.gates?.[sectionOf(status.today)]
+                ? "gate-" + sectionOf(status.today)
+                : "day-" + status.today,
+            )
             ?.focus({ preventScroll: false }),
         350,
       );
@@ -229,102 +275,111 @@ export default function Street() {
               <div className="house-label">
                 <House size={15} />
                 {home}
-                {status.gates?.[h] && (
-                  <button
-                    className="challenge-link"
-                    onClick={() => choose(h * 6 + 1, "challenge")}
-                  >
-                    Задание на пароль
-                  </button>
-                )}
               </div>
-              <div className="windows">
-                {row.map((s, j) => {
-                  const i = h * 6 + j;
-                  if (filter !== "all" && filter !== s) return null;
-                  const Icon = charms[i % 6];
-                  return (
-                    <button
-                      className={
-                        "window tint" +
-                        ((i + h) % 6) +
-                        " " +
-                        s +
-                        (auth && i + 1 === status.today ? " today" : "")
-                      }
-                      id={"day-" + (i + 1)}
-                      key={i}
-                      onClick={() => choose(i + 1, s)}
-                      aria-label={
-                        i +
-                        1 +
-                        " декабря, " +
-                        homes[Math.floor(i / 6)] +
-                        ", " +
-                        {
-                          challenge: "нужен пароль улочки",
-                          locked: "закрыто",
-                          opened: "открыто",
-                          ready: "доступно",
-                          waiting: "сюрприз готовится",
-                        }[s]
-                      }
-                    >
-                      <div className="window-border" />
-                      <div className="trim" aria-hidden="true">
-                        ✧ ─ ❄ ─ ✧
-                      </div>
-                      <div className="pane">
-                        <Icon className="charm" size={20} />
-                        <strong>{String(i + 1).padStart(2, "0")}</strong>
-                        <small>ДЕКАБРЯ</small>
-                      </div>
-                      <div className="sill">
-                        {s === "opened" ? (
-                          <Check size={13} />
-                        ) : s === "ready" ? (
-                          <Gift size={13} />
-                        ) : (
-                          <LockKeyhole size={12} />
+              <FrostedStreet
+                sealed={!auth || !!status.gates?.[h]}
+                name={home}
+                day={h * 6 + 1}
+                onEnter={() => choose(h * 6 + 1, "challenge")}
+              >
+                <div className="windows">
+                  {row.map((s, j) => {
+                    const i = h * 6 + j;
+                    if (filter !== "all" && filter !== s) return null;
+                    const Icon = charms[i % 6];
+                    return (
+                      <button
+                        className={
+                          "window tint" +
+                          ((i + h) % 6) +
+                          " " +
+                          s +
+                          (auth && i + 1 === status.today ? " today" : "")
+                        }
+                        id={"day-" + (i + 1)}
+                        key={i}
+                        onClick={() => choose(i + 1, s)}
+                        aria-label={
+                          i +
+                          1 +
+                          " декабря, " +
+                          homes[Math.floor(i / 6)] +
+                          ", " +
+                          {
+                            challenge: "нужен пароль улочки",
+                            locked: "закрыто",
+                            opened: "открыто",
+                            ready: "доступно",
+                            waiting: "сюрприз готовится",
+                          }[s]
+                        }
+                      >
+                        <div className="window-border" />
+                        <div className="trim" aria-hidden="true">
+                          ✧ ─ ❄ ─ ✧
+                        </div>
+                        <div className="pane">
+                          <Icon className="charm" size={20} />
+                          <strong>{String(i + 1).padStart(2, "0")}</strong>
+                          <small>ДЕКАБРЯ</small>
+                        </div>
+                        <div className="sill">
+                          {s === "opened" ? (
+                            <Check size={13} />
+                          ) : s === "ready" ? (
+                            <Gift size={13} />
+                          ) : (
+                            <LockKeyhole size={12} />
+                          )}
+                        </div>
+                        {s === "waiting" && (
+                          <span className="waiting-note">
+                            Сюрприз готовится
+                          </span>
                         )}
-                      </div>
-                      {s === "waiting" && (
-                        <span className="waiting-note">Сюрприз готовится</span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </FrostedStreet>
             </section>
           );
         })}
         {(filter === "all" || status.days[30] === filter) && (
-          <button
-            id="day-31"
-            className={"final-window " + status.days[30]}
-            onClick={() => choose(31, status.days[30])}
+          <FrostedStreet
+            sealed={!auth || !!status.gates?.[5]}
+            name={sections[5]}
+            day={31}
+            finale
+            onEnter={() => choose(31, status.days[30])}
           >
-            <span className="final-date">
-              31<small>ДЕКАБРЯ</small>
-            </span>
-            <span className="final-title">
-              Под новогодней ёлкой
-              <small>
-                {
+            <button
+              id="day-31"
+              className={"final-window " + status.days[30]}
+              onClick={() => choose(31, status.days[30])}
+            >
+              <span className="final-date">
+                31<small>ДЕКАБРЯ</small>
+              </span>
+              <span className="final-title">
+                Под новогодней ёлкой
+                <small>
                   {
-                    challenge: "Задание на пароль",
-                    locked: status.gates?.[5]
-                      ? "Задание на пароль"
-                      : "Откроется 31 декабря",
-                    waiting: "Сюрпризы готовятся",
-                    ready: "Открыть подарки",
-                    opened: "Посмотреть подарки",
-                  }[status.days[30]]
-                }
-              </small>
-            </span>
-            <Gift className="final-present" aria-hidden="true" />
-          </button>
+                    {
+                      challenge: "Задание на пароль",
+                      locked: status.gates?.[5]
+                        ? "Задание на пароль"
+                        : "Откроется 31 декабря",
+                      waiting: "Сюрпризы готовятся",
+                      ready: "Открыть подарки",
+                      opened: "Посмотреть подарки",
+                    }[status.days[30]]
+                  }
+                </small>
+              </span>
+              <Gift className="final-present" aria-hidden="true" />
+            </button>
+          </FrostedStreet>
         )}
         {filter !== "all" && !status.days.includes(filter) && (
           <p className="empty">
@@ -342,14 +397,18 @@ export default function Street() {
       </footer>
       {modal && (
         <Dialog
-          label={modal === "login" ? "Вход" : "Окошко дня"}
+          label={modal.endsWith("login") ? "Вход" : "Окошко дня"}
           onClose={() => setModal("")}
         >
-          {modal === "login" ? (
+          {modal.endsWith("login") ? (
             <Login
               onSuccess={async () => {
-                await refresh();
-                setModal("");
+                const data = await refresh();
+                setModal(
+                  modal === "gate-login" && data?.gates?.[sectionOf(day)]
+                    ? "challenge"
+                    : "",
+                );
               }}
             />
           ) : modal === "challenge" ? (
@@ -359,12 +418,12 @@ export default function Street() {
               onUnlock={async () => {
                 const data = await api("status");
                 setStatus(data);
-                const state = data.days[day - 1];
-                if (["ready", "opened"].includes(state)) {
-                  setCard(await api("card", { day, method: "POST" }));
-                  setModal("card");
-                  await refresh();
-                } else setModal(state);
+                setModal("");
+                requestAnimationFrame(() =>
+                  document
+                    .getElementById("day-" + day)
+                    ?.focus({ preventScroll: true }),
+                );
               }}
             />
           ) : modal === "card" && card ? (
