@@ -20,6 +20,12 @@ async function prepare(file) {
     throw new Error("Выберите фотографию меньшего размера.");
   return new File([blob], "photo.jpg", { type: "image/jpeg" });
 }
+const newGift = () => ({
+  id: crypto.randomUUID(),
+  text: "",
+  image: "",
+  photoKey: null,
+});
 export default function Editor() {
   const [auth, setAuth] = useState(false),
     [busy, setBusy] = useState(false),
@@ -28,6 +34,7 @@ export default function Editor() {
     [text, setText] = useState(""),
     [image, setImage] = useState(""),
     [file, setFile] = useState(null),
+    [gifts, setGifts] = useState([]),
     [remove, setRemove] = useState(false),
     [preview, setPreview] = useState(false),
     [note, setNote] = useState(""),
@@ -39,6 +46,7 @@ export default function Editor() {
     setLoaded(false);
     const card = await api("card", { editor: true, day: d });
     setDay(d);
+    setGifts(d === 31 ? (card.gifts.length ? card.gifts : [newGift()]) : []);
     setText(card.text);
     setImage(card.image);
     setFile(null);
@@ -102,16 +110,65 @@ export default function Editor() {
       setBusy(false);
     }
   }
+  function updateGift(id, changes) {
+    setGifts((current) =>
+      current.map((g) => (g.id === id ? { ...g, ...changes } : g)),
+    );
+    setDirty(true);
+  }
+  async function giftPhoto(id, file) {
+    if (!file) return;
+    setBusy(true);
+    setNote("");
+    try {
+      const imageFile = await prepare(file);
+      const form = new FormData();
+      form.set("file", imageFile);
+      const { image: photoKey } = await api("upload", {
+        editor: true,
+        day: 31,
+        method: "POST",
+        body: form,
+      });
+      const image = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(new Error("Не удалось прочитать фото."));
+        reader.readAsDataURL(imageFile);
+      });
+      updateGift(id, { photoKey, image });
+    } catch (e) {
+      setNote(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
   async function save(published) {
     setBusy(true);
     setNote("");
     try {
-      const form = new FormData();
-      form.set("text", text);
-      form.set("published", published ? "1" : "0");
-      form.set("remove", remove ? "1" : "0");
-      if (file) form.set("file", file);
-      await api("save", { editor: true, day, method: "POST", body: form });
+      if (day === 31) {
+        await api("save", {
+          editor: true,
+          day,
+          method: "POST",
+          body: JSON.stringify({
+            published,
+            gifts: gifts.map(({ id, text, photoKey }) => ({
+              id,
+              text,
+              image: photoKey,
+            })),
+          }),
+        });
+      } else {
+        const form = new FormData();
+        form.set("text", text);
+        form.set("published", published ? "1" : "0");
+        form.set("remove", remove ? "1" : "0");
+        if (file) form.set("file", file);
+        await api("save", { editor: true, day, method: "POST", body: form });
+      }
       await load(day);
       const data = await api("status", { editor: true });
       setDays(data.days);
@@ -157,46 +214,117 @@ export default function Editor() {
               </select>
             </label>
             <fieldset disabled={busy || !loaded}>
-              <label>
-                Текст открытки
-                <textarea
-                  rows={6}
-                  maxLength={12000}
-                  value={text}
-                  onChange={(e) => {
-                    setText(e.target.value);
-                    setDirty(true);
-                  }}
-                />
-              </label>
-              <label>
-                Фотография
-                <input
-                  ref={upload}
-                  type="file"
-                  accept="image/*"
-                  onChange={photo}
-                />
-              </label>
-              {image && (
+              {day === 31 ? (
                 <>
-                  <img
-                    className="editor-photo"
-                    src={image}
-                    alt="Фото открытки"
-                  />
+                  <h2>Подарки под ёлкой</h2>
+                  {gifts.map((gift, i) => (
+                    <section key={gift.id} className="gift-editor">
+                      <h3>Подарок {i + 1}</h3>
+                      <label>
+                        Текст подарка
+                        <textarea
+                          rows={3}
+                          maxLength={12000}
+                          value={gift.text}
+                          onChange={(e) =>
+                            updateGift(gift.id, { text: e.target.value })
+                          }
+                        />
+                      </label>
+                      <label>
+                        Фотография подарка
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={(e) => {
+                            const chosen = e.target.files[0];
+                            e.target.value = "";
+                            giftPhoto(gift.id, chosen);
+                          }}
+                        />
+                      </label>
+                      {gift.image && (
+                        <>
+                          <img
+                            className="editor-photo"
+                            src={gift.image}
+                            alt={"Фото подарка " + (i + 1)}
+                          />
+                          <button
+                            className="secondary"
+                            onClick={() =>
+                              updateGift(gift.id, { image: "", photoKey: null })
+                            }
+                          >
+                            Убрать фото
+                          </button>
+                        </>
+                      )}
+                      <button
+                        className="secondary"
+                        onClick={() => {
+                          setGifts(gifts.filter((g) => g.id !== gift.id));
+                          setDirty(true);
+                        }}
+                      >
+                        Убрать подарок
+                      </button>
+                    </section>
+                  ))}
                   <button
                     className="secondary"
                     onClick={() => {
-                      setImage("");
-                      setFile(null);
-                      setRemove(true);
+                      setGifts([...gifts, newGift()]);
                       setDirty(true);
-                      upload.current.value = "";
                     }}
                   >
-                    Убрать фото
+                    ＋ Добавить подарок
                   </button>
+                </>
+              ) : (
+                <>
+                  <label>
+                    Текст открытки
+                    <textarea
+                      rows={6}
+                      maxLength={12000}
+                      value={text}
+                      onChange={(e) => {
+                        setText(e.target.value);
+                        setDirty(true);
+                      }}
+                    />
+                  </label>
+                  <label>
+                    Фотография
+                    <input
+                      ref={upload}
+                      type="file"
+                      accept="image/*"
+                      onChange={photo}
+                    />
+                  </label>
+                  {image && (
+                    <>
+                      <img
+                        className="editor-photo"
+                        src={image}
+                        alt="Фото открытки"
+                      />
+                      <button
+                        className="secondary"
+                        onClick={() => {
+                          setImage("");
+                          setFile(null);
+                          setRemove(true);
+                          setDirty(true);
+                          upload.current.value = "";
+                        }}
+                      >
+                        Убрать фото
+                      </button>
+                    </>
+                  )}
                 </>
               )}
               <div className="actions">
@@ -216,7 +344,7 @@ export default function Editor() {
         {note && <p role="status">{note}</p>}
         {preview && (
           <Dialog label="Предпросмотр" onClose={() => setPreview(false)}>
-            <Postcard day={day} card={{ text, image }} />
+            <Postcard day={day} card={{ text, image, gifts }} />
           </Dialog>
         )}
       </main>

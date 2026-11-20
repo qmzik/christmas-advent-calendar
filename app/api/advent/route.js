@@ -32,8 +32,47 @@ function signedIn(req, role) {
 }
 const key = (day) => "days/" + day + ".json";
 const opened = (day) => "opened/" + day + ".json";
+async function storePhoto(file) {
+  if (file.size > 4 * 1024 * 1024)
+    return json({ error: "Выберите фото до 4 МБ." }, 400);
+  let bytes;
+  try {
+    bytes = await sharp(Buffer.from(await file.arrayBuffer()), {
+      limitInputPixels: 45000000,
+    })
+      .rotate()
+      .resize({
+        width: 1600,
+        height: 1600,
+        fit: "inside",
+        withoutEnlargement: true,
+      })
+      .webp({ quality: 85 })
+      .toBuffer();
+  } catch {
+    return json({ error: "Не удалось прочитать изображение." }, 400);
+  }
+  const image =
+    "images/" + createHash("sha256").update(bytes).digest("hex") + ".webp";
+  await save(image, bytes, "image/webp");
+  return image;
+}
 function publicCard(card, day, admin) {
   return {
+    ...(day === 31
+      ? {
+          gifts: (card?.gifts || []).map(({ id, text, image }) => ({
+            id,
+            text,
+            image: image
+              ? "/api/advent?action=image&day=31&gift=" +
+                id +
+                (admin ? "&editor=1" : "")
+              : "",
+            ...(admin ? { photoKey: image } : {}),
+          })),
+        }
+      : {}),
     text: card?.text || "",
     image: card?.image
       ? "/api/advent?action=image&day=" +
@@ -78,7 +117,7 @@ async function handle(req, post) {
   const today = calendarDay();
   if (action === "status" && !post) {
     const days = await Promise.all(
-      Array.from({ length: 30 }, async (_, i) => {
+      Array.from({ length: 31 }, async (_, i) => {
         const d = i + 1;
         if (!editor && d > today) return "locked";
         const card = await record(key(d));
@@ -88,9 +127,56 @@ async function handle(req, post) {
     );
     return json({ today, days });
   }
-  if (!Number.isInteger(day) || day < 1 || day > 30) return json({}, 400);
+  if (!Number.isInteger(day) || day < 1 || day > 31) return json({}, 400);
   if (!editor && day > today) return json({}, 404);
   const card = await record(key(day));
+  if (editor && day === 31 && post && action === "upload") {
+    const file = (await req.formData()).get("file");
+    if (!file || typeof file === "string" || !file.size)
+      return json({ error: "Выберите фото." }, 400);
+    const image = await storePhoto(file);
+    return typeof image === "string" ? json({ image }) : image;
+  }
+  if (editor && day === 31 && post && action === "save") {
+    const { gifts, published } = await req.json();
+    if (!Array.isArray(gifts) || typeof published !== "boolean")
+      return json({}, 400);
+    const ids = new Set();
+    for (const gift of gifts) {
+      if (
+        !gift ||
+        typeof gift.id !== "string" ||
+        !/^[a-f0-9-]{36}$/.test(gift.id) ||
+        ids.has(gift.id) ||
+        typeof gift.text !== "string" ||
+        gift.text.length > 12000 ||
+        !(
+          gift.image === null ||
+          (typeof gift.image === "string" &&
+            /^images\/[a-f0-9]{64}\.webp$/.test(gift.image))
+        )
+      )
+        return json({ error: "Проверьте данные подарка." }, 400);
+      ids.add(gift.id);
+    }
+    if (
+      published &&
+      (!gifts.length || gifts.some((g) => !g.text.trim() && !g.image))
+    )
+      return json({ error: "Добавьте текст или фото в каждый подарок." }, 400);
+    await save(
+      key(day),
+      JSON.stringify({
+        published,
+        gifts: gifts.map(({ id, text, image }) => ({
+          id,
+          text: text.trim(),
+          image,
+        })),
+      }),
+    );
+    return json({ ok: true });
+  }
   if (editor && action === "save" && post) {
     const form = await req.formData();
     const text = String(form.get("text") || "").trim(),
@@ -100,28 +186,8 @@ async function handle(req, post) {
     let image = form.get("remove") === "1" ? null : card?.image || null;
     const file = form.get("file");
     if (file && typeof file !== "string" && file.size) {
-      if (file.size > 4 * 1024 * 1024)
-        return json({ error: "Выберите фото до 4 МБ." }, 400);
-      let bytes;
-      try {
-        bytes = await sharp(Buffer.from(await file.arrayBuffer()), {
-          limitInputPixels: 45000000,
-        })
-          .rotate()
-          .resize({
-            width: 1600,
-            height: 1600,
-            fit: "inside",
-            withoutEnlargement: true,
-          })
-          .webp({ quality: 85 })
-          .toBuffer();
-      } catch {
-        return json({ error: "Не удалось прочитать изображение." }, 400);
-      }
-      image =
-        "images/" + createHash("sha256").update(bytes).digest("hex") + ".webp";
-      await save(image, bytes, "image/webp");
+      image = await storePhoto(file);
+      if (typeof image !== "string") return image;
     }
     if (published && !text && !image)
       return json({ error: "Добавьте текст или фотографию." }, 400);
@@ -129,8 +195,13 @@ async function handle(req, post) {
     return json({ ok: true });
   }
   if (!editor && !card?.published) return json({}, 404);
-  if (action === "image" && !post && card?.image) {
-    const data = await read(card.image);
+  if (action === "image" && !post) {
+    const photo =
+      day === 31
+        ? card?.gifts?.find((g) => g.id === p.get("gift"))?.image
+        : card?.image;
+    if (!photo) return json({}, 404);
+    const data = await read(photo);
     return data
       ? new Response(data, {
           headers: { ...headers, "Content-Type": "image/webp" },

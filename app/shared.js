@@ -126,12 +126,22 @@ export function Postcard({ day, card }) {
         ))}
       </div>
       <span className="ornament">✦</span>
-      <small>ЛИЧНАЯ ОТКРЫТКА</small>
+      <small>{day === 31 ? "ПОД НОВОГОДНЕЙ ЁЛКОЙ" : "ЛИЧНАЯ ОТКРЫТКА"}</small>
       <h2>{day} декабря</h2>
       {card.image && (
         <img src={card.image} alt={"Фото к открытке за " + day + " декабря"} />
       )}
       <p>{card.text}</p>
+      {day === 31 &&
+        card.gifts?.map((gift, i) => (
+          <section className="final-gift" key={gift.id}>
+            <h3>Подарок {i + 1}</h3>
+            {gift.image && (
+              <img src={gift.image} alt={"Фото подарка " + (i + 1)} />
+            )}
+            <p>{gift.text}</p>
+          </section>
+        ))}
     </article>
   );
 }

@@ -23,7 +23,7 @@ const homes = [
   "Звёздный дом",
 ];
 const charms = [TreePine, Star, Gift, Snowflake, Heart, Sparkles];
-const locked = Array(30).fill("locked");
+const locked = Array(31).fill("locked");
 export default function Street() {
   const [status, setStatus] = useState({ days: locked, today: 0 }),
     [auth, setAuth] = useState(false),
@@ -156,7 +156,7 @@ export default function Street() {
             <b aria-hidden="true">✧</b>
           </h1>
           <p>
-            Тридцать окошек, тридцать сюрпризов.
+            31 окошко с сюрпризами для тебя.
             <br />
             Маленькое рождественское чудо каждый день.
           </p>
@@ -171,16 +171,16 @@ export default function Street() {
         <div className="street-title">
           <div>
             <div className="eyebrow green">
-              <span /> 1 — 30 ДЕКАБРЯ
+              <span /> 1 — 31 ДЕКАБРЯ
             </div>
             <h2>Рождественская улочка</h2>
           </div>
           <div className="progress">
             <Gift size={21} />
             <div>
-              Открыто <strong>{opened} из 30</strong>
+              Открыто <strong>{opened} из 31</strong>
               <div className="track">
-                <i style={{ width: (opened / 30) * 100 + "%" }} />
+                <i style={{ width: (opened / 31) * 100 + "%" }} />
               </div>
             </div>
           </div>
@@ -290,6 +290,31 @@ export default function Street() {
             </section>
           );
         })}
+        {(filter === "all" || status.days[30] === filter) && (
+          <button
+            id="day-31"
+            className={"final-window " + status.days[30]}
+            onClick={() => choose(31, status.days[30])}
+          >
+            <span className="final-date">
+              31<small>ДЕКАБРЯ</small>
+            </span>
+            <span className="final-title">
+              Под новогодней ёлкой
+              <small>
+                {
+                  {
+                    locked: "Откроется 31 декабря",
+                    waiting: "Сюрпризы готовятся",
+                    ready: "Открыть подарки",
+                    opened: "Посмотреть подарки",
+                  }[status.days[30]]
+                }
+              </small>
+            </span>
+            <Gift className="final-present" aria-hidden="true" />
+          </button>
+        )}
         {filter !== "all" && !status.days.includes(filter) && (
           <p className="empty">
             {filter === "opened"
@@ -301,7 +326,7 @@ export default function Street() {
       <footer>
         <Brand />
         <span>
-          1–30 декабря 2026 <Star size={12} />
+          1–31 декабря 2026 <Star size={12} />
         </span>
       </footer>
       {modal && (
