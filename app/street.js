@@ -71,6 +71,15 @@ export default function Street() {
     [motion, setMotion] = useState(true),
     [error, setError] = useState("");
   const busy = useRef(false);
+  const enterAfterLogin = useRef(false);
+  useEffect(() => {
+    if(auth && !modal && enterAfterLogin.current) {
+      enterAfterLogin.current=false;
+      const street=document.getElementById("street");
+      street.focus({preventScroll:true});
+      street.scrollIntoView();
+    }
+  }, [auth,modal]);
   async function refresh() {
     try {
       const data = await api("status");
@@ -80,6 +89,8 @@ export default function Street() {
     } catch (e) {
       if (e.status !== 401) throw e;
       setAuth(false);
+      setCard(null);
+      setModal(current => current === "login" ? current : "");
       setStatus({ days: locked, today: 0 });
       return false;
     }
@@ -99,10 +110,6 @@ export default function Street() {
     if (busy.current) return;
     setDay(d);
     setCard(null);
-    if (!auth) {
-      setModal("gate-login");
-      return;
-    }
     if (status.gates?.[sectionOf(d)]) {
       setModal("challenge");
       return;
@@ -123,6 +130,7 @@ export default function Street() {
     }
   }
   function jump() {
+    if(!auth){setModal("login");return;}
     document.getElementById("street").scrollIntoView({
       behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
         ? "instant"
@@ -163,8 +171,7 @@ export default function Street() {
         <header>
           <Brand />
           <nav>
-            <a href="#street">Календарь</a>
-            <span />
+            {auth && <><a href="#street">Календарь</a><span /></>}
             <button
               className="snow-switch"
               onClick={() => {
@@ -197,13 +204,13 @@ export default function Street() {
             <p>Я приготовил для тебя 31 сюрприз.<br/>Открывай по одному каждый день.</p>
           <button className="red" onClick={jump}>
             <Gift size={18} />
-            {auth && status.today ? "К сегодняшнему окошку" : "К окошкам"}
+            {!auth ? "Открыть календарь" : status.today ? "К сегодняшнему окошку" : "К окошкам"}
             <ArrowDown size={16} />
           </button>
           </div>
         </section>
       </div>
-      <section id="street" className="street">
+      {auth && <section id="street" className="street" tabIndex={-1} aria-label="Рождественская улочка">
         <div className="street-title">
           <div>
             <div className="eyebrow green">
@@ -230,13 +237,7 @@ export default function Street() {
             <button
               key={k}
               aria-pressed={filter === k}
-              onClick={() => {
-                if (!auth && k !== "all") {
-                  setModal("login");
-                  return;
-                }
-                setFilter(k);
-              }}
+              onClick={() => setFilter(k)}
               className={filter === k ? "active" : ""}
             >
               <Icon size={15} />
@@ -379,7 +380,7 @@ export default function Street() {
               : "Пока нет новых окошек."}
           </p>
         )}
-      </section>
+      </section>}
       <footer>
         <Brand />
         <span>
@@ -388,18 +389,16 @@ export default function Street() {
       </footer>
       {modal && (
         <Dialog
-          label={modal.endsWith("login") ? "Вход" : "Окошко дня"}
+          label={modal === "login" ? "Вход" : "Окошко дня"}
           onClose={() => setModal("")}
         >
-          {modal.endsWith("login") ? (
+          {modal === "login" ? (
             <Login
               onSuccess={async () => {
-                const data = await refresh();
-                setModal(
-                  modal === "gate-login" && data?.gates?.[sectionOf(day)]
-                    ? "challenge"
-                    : "",
-                );
+                if(await refresh()){
+                  enterAfterLogin.current=true;
+                  setModal("");
+                }
               }}
             />
           ) : modal === "challenge" ? (
