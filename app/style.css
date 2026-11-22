@@ -1084,3 +1084,9 @@ background:radial-gradient(ellipse at center,#193e39bc,transparent 75%),linear-g
 .postcard>.alena-seal{width:44px;height:44px;display:grid;margin:0 auto 12px;font-size:30px;}
 @media(max-width:560px){.hero{justify-content:flex-end;padding-bottom:clamp(28px,7dvh,70px)}.dedication h1{font-size:clamp(35px,10vw,48px)}}
 @media(orientation:landscape) and (max-height:520px){.dedication{padding:13px 26px;width:min(53vw,28rem)}.letter-head .alena-seal{width:26px;height:26px;font-size:18px}.dedication h1{font-size:30px;margin:6px 0}.dedication p{font-size:12px;margin-bottom:8px}.dedication .red{padding-block:8px}}
+
+.keyboard-toggle {display:block;margin:-6px 0 14px;padding:6px 0;color:#305846;background:none;border:0;text-decoration:underline;text-underline-offset:3px;font-size:14px;}
+.ru-keys:not([hidden]) {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-bottom:14px;}
+.ru-keys button {min-height:36px;padding:3px;border-radius:6px;border:1px solid #c9bda6;background:#fffaf1;font-size:17px;}
+.ru-keys .space-key {grid-column:1/-1;font-size:14px;}
+.ru-keys button:active,.ru-keys [aria-pressed="true"] {background:#285241;color:white;}

@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { RussianInput } from "./russian-input";
 import { api } from "./shared";
 export function Challenge({ day, name, onUnlock }) {
   const [task, setTask] = useState(null),
@@ -44,10 +45,12 @@ export function Challenge({ day, name, onUnlock }) {
         <>
           <p>{task.text || "Введи пароль этой улочки."}</p>
           {task.image && <img src={task.image} alt="Иллюстрация к заданию" />}
-          <label>
-            Пароль улочки
-            <input name="answer" required maxLength={200} autoComplete="off" />
-          </label>
+          <RussianInput
+            label="Пароль улочки"
+            name="answer"
+            maxLength={200}
+            autoComplete="off"
+          />
           <button disabled={busy} className="red">
             Открыть улочку
           </button>

@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { RussianInput } from "./russian-input";
 import { X, KeyRound, ArrowRight } from "lucide-react";
 
 export async function api(
@@ -95,6 +96,7 @@ export function Login({ editor = false, onSuccess }) {
           ? "Введите пароль редактора."
           : "Алёна, введи пароль — и добро пожаловать на твою рождественскую улочку."}
       </p>
+      {editor ? (
       <label>
         Пароль
         <input
@@ -105,6 +107,7 @@ export function Login({ editor = false, onSuccess }) {
           autoFocus
         />
       </label>
+      ) : <RussianInput label="Пароль" name="password" type="password" autoComplete="current-password"/>}
       {error && <p role="alert">{error}</p>}
       <button className="red" disabled={busy}>
         Войти <ArrowRight size={16} />
