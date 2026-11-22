@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Snowflake, X, KeyRound, ArrowRight } from "lucide-react";
+import { X, KeyRound, ArrowRight } from "lucide-react";
 
 export async function api(
   action,
@@ -24,13 +24,14 @@ export async function api(
     );
   return result;
 }
+export function Monogram() {
+  return <span className="alena-seal" aria-hidden="true">А</span>;
+}
 export function Brand() {
   return (
     <a className="brand" href="/">
-      <span className="seal">
-        <Snowflake size={26} />
-      </span>
-      Декабрь для тебя
+      <Monogram />
+      Декабрь для Алёны
     </a>
   );
 }
@@ -92,7 +93,7 @@ export function Login({ editor = false, onSuccess }) {
       <p>
         {editor
           ? "Введите пароль редактора."
-          : "Введи пароль, чтобы заглянуть в свой календарь."}
+          : "Алёна, введи пароль — и добро пожаловать на твою рождественскую улочку."}
       </p>
       <label>
         Пароль
@@ -125,8 +126,8 @@ export function Postcard({ day, card }) {
           />
         ))}
       </div>
-      <span className="ornament">✦</span>
-      <small>{day === 31 ? "ПОД НОВОГОДНЕЙ ЁЛКОЙ" : "ЛИЧНАЯ ОТКРЫТКА"}</small>
+      <Monogram />
+      <small>{day === 31 ? "ПОД НОВОГОДНЕЙ ЁЛКОЙ" : "ОТКРЫТКА ДЛЯ АЛЁНЫ"}</small>
       <h2>{day} декабря</h2>
       {card.image && (
         <img src={card.image} alt={"Фото к открытке за " + day + " декабря"} />

@@ -1,7 +1,7 @@
 import "./style.css";
 export const metadata = {
-  title: "Декабрь для тебя · Адвент-календарь",
-  description: "31 окошко нашей рождественской улочки",
+  title: "Декабрь для Алёны · Адвент-календарь",
+  description: "Личный адвент-календарь для Алёны с 31 новогодним сюрпризом",
   robots: { index: false, follow: false },
 };
 export default function Layout({ children }) {

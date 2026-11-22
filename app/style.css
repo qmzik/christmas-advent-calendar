@@ -1060,3 +1060,27 @@ background:radial-gradient(ellipse at center,#193e39bc,transparent 75%),linear-g
 .frost-gate:hover .frost-action,.frost-gate:focus-visible .frost-action{background:#ffe4a7;}
 .frost-gate:focus-visible{outline-offset:-4px;}
 @media(prefers-reduced-motion:reduce){.frost-scene{transition:none;}}
+
+.alena-seal {
+  display:inline-grid; place-items:center; flex:none; width:34px; height:34px;
+  border:3px double #e2ac88; border-radius:48% 52% 47% 51%;
+  color:#ffdda9; background:radial-gradient(circle at 35% 28%,#bb5551,#862d39 69%,#692935);
+  font:italic 23px/1 Georgia,serif; text-shadow:0 1px 1px #5a2633;
+  box-shadow:inset 0 0 0 2px #963c40,0 2px 3px #36231642;
+}
+.dedication {
+  position:relative; isolation:isolate; width:min(100%,31rem); padding:clamp(24px,3.3vw,52px);
+  color:#334739; background:radial-gradient(ellipse at 12% 2%,#fffcf2,transparent 75%),#f1e5c9;
+  border-radius:3px 5px 6px 3px; box-shadow:3px 4px 0 -1px #c9b99a,7px 8px 0 -2px #e5d7bd,0 14px 54px #061c2166;
+}
+.dedication::before{content:"";position:absolute;inset:9px;pointer-events:none;border:3px double #b29c6e85;}
+.letter-head {display:flex;align-items:center;justify-content:space-between;gap:14px;}
+.letter-head>span:first-child {font-size:10px;font-weight:700;letter-spacing:.22em;color:#745a38;}
+.letter-head::after {content:"";order:1;flex:1;border-top:1px solid #cbbb98;}
+.letter-head .alena-seal{order:2;transform:rotate(-8deg);width:43px;height:43px;font-size:31px;}
+.dedication h1 {font-size:clamp(36px,4.6vw,70px);margin:18px 0 14px;line-height:1.02;}
+.dedication h1 em {color:#913941;}
+.dedication p {color:#435044;margin:0 0 22px;}
+.postcard>.alena-seal{width:44px;height:44px;display:grid;margin:0 auto 12px;font-size:30px;}
+@media(max-width:560px){.hero{justify-content:flex-end;padding-bottom:clamp(28px,7dvh,70px)}.dedication h1{font-size:clamp(35px,10vw,48px)}}
+@media(orientation:landscape) and (max-height:520px){.dedication{padding:13px 26px;width:min(53vw,28rem)}.letter-head .alena-seal{width:26px;height:26px;font-size:18px}.dedication h1{font-size:30px;margin:6px 0}.dedication p{font-size:12px;margin-bottom:8px}.dedication .red{padding-block:8px}}

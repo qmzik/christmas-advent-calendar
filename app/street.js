@@ -14,7 +14,7 @@ import {
   TreePine,
   Check,
 } from "lucide-react";
-import { api, Brand, Dialog, Login, Postcard } from "./shared";
+import { api, Brand, Monogram, Dialog, Login, Postcard } from "./shared";
 import { homes, sections, sectionOf } from "../lib/streets";
 import { Challenge } from "./challenge";
 const charms = [TreePine, Star, Gift, Snowflake, Heart, Sparkles];
@@ -191,25 +191,16 @@ export default function Street() {
           ))}
         </div>
         <section className="hero">
-          <div className="eyebrow">
-            <span /> АДВЕНТ-КАЛЕНДАРЬ · 2026
-          </div>
-          <h1>
-            Декабрь
-            <br />
-            <em>для тебя</em>
-            <b aria-hidden="true">✧</b>
-          </h1>
-          <p>
-            31 окошко с сюрпризами для тебя.
-            <br />
-            Маленькое рождественское чудо каждый день.
-          </p>
+          <div className="dedication">
+            <div className="letter-head"><span>ДЕКАБРЬ · 2026</span><Monogram /></div>
+            <h1>Моя любимая<br/><em>Алёна,</em></h1>
+            <p>Я приготовил для тебя 31 сюрприз.<br/>Открывай по одному каждый день.</p>
           <button className="red" onClick={jump}>
             <Gift size={18} />
             {auth && status.today ? "К сегодняшнему окошку" : "К окошкам"}
             <ArrowDown size={16} />
           </button>
+          </div>
         </section>
       </div>
       <section id="street" className="street">
