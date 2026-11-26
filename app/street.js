@@ -15,18 +15,21 @@ import {
   Check,
 } from "lucide-react";
 import { api, Brand, Monogram, Dialog, Login, Postcard } from "./shared";
-import { homes, sections, sectionOf } from "../lib/streets";
+import { homes, sections, sectionOf, firstDayOfSection } from "../lib/streets";
 import { Challenge } from "./challenge";
 const charms = [TreePine, Star, Gift, Snowflake, Heart, Sparkles];
 const locked = Array(31).fill("locked");
 function FrostedStreet({
   sealed,
+  today,
   name,
   day,
   onEnter,
   finale = false,
   children,
 }) {
+  const upcoming = today < day;
+  const dateLabel = "Задание откроется " + day + " декабря";
   return (
     <div
       className={
@@ -45,8 +48,9 @@ function FrostedStreet({
       {sealed && (
         <button
           className="frost-gate"
+          disabled={upcoming}
           onClick={onEnter}
-          aria-label={name + " — ввести пароль"}
+          aria-label={name + " — " + (upcoming ? dateLabel : "ввести пароль")}
           id={"gate-" + sectionOf(day)}
         >
           <span className="frost-medallion">
@@ -54,7 +58,7 @@ function FrostedStreet({
           </span>
           <span className="frost-name">{name}</span>
           <span className="frost-action">
-            Ввести пароль <ChevronRight size={14} />
+            {upcoming ? dateLabel : <>Ввести пароль <ChevronRight size={14} /></>}
           </span>
         </button>
       )}
@@ -271,8 +275,9 @@ export default function Street() {
               <FrostedStreet
                 sealed={!auth || !!status.gates?.[h]}
                 name={home}
-                day={h * 6 + 1}
-                onEnter={() => choose(h * 6 + 1, "challenge")}
+                today={status.today}
+                day={firstDayOfSection(h)}
+                onEnter={() => choose(firstDayOfSection(h), "challenge")}
               >
                 <div className="windows">
                   {row.map((s, j) => {
@@ -342,6 +347,7 @@ export default function Street() {
             sealed={!auth || !!status.gates?.[5]}
             name={sections[5]}
             day={31}
+            today={status.today}
             finale
             onEnter={() => choose(31, status.days[30])}
           >

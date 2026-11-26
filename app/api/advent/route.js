@@ -9,7 +9,7 @@ import sharp from "sharp";
 import { read, save, record } from "../../../lib/store";
 import { calendarDay } from "../../../lib/calendar";
 
-import { sections, sectionOf } from "../../../lib/streets";
+import { sections, sectionOf, firstDayOfSection } from "../../../lib/streets";
 export const dynamic = "force-dynamic";
 const headers = {
   "Cache-Control": "private, no-store",
@@ -238,7 +238,8 @@ async function handle(req, post) {
   }
   if (!Number.isInteger(day) || day < 1 || day > 31) return json({}, 400);
   const index = sectionOf(day);
-  if (action?.startsWith("challenge"))
+  if (action?.startsWith("challenge")) {
+    if (!editor && today < firstDayOfSection(index)) return json({error: "Задание откроется "+firstDayOfSection(index)+" декабря."}, 403);
     return challengeRequest(
       req,
       action,
@@ -247,6 +248,7 @@ async function handle(req, post) {
       day,
       await record(gateKey(index)),
     );
+  }
   if (!editor && needsAnswer(req, index, await record(gateKey(index))))
     return json({ error: "Введите пароль улочки." }, 403);
   if (!editor && day > today) return json({}, 404);
