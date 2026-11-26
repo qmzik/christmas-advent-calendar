@@ -21,15 +21,12 @@ const charms = [TreePine, Star, Gift, Snowflake, Heart, Sparkles];
 const locked = Array(31).fill("locked");
 function FrostedStreet({
   sealed,
-  today,
   name,
   day,
   onEnter,
   finale = false,
   children,
 }) {
-  const upcoming = today < day;
-  const dateLabel = "Задание откроется " + day + " декабря";
   return (
     <div
       className={
@@ -48,9 +45,8 @@ function FrostedStreet({
       {sealed && (
         <button
           className="frost-gate"
-          disabled={upcoming}
           onClick={onEnter}
-          aria-label={name + " — " + (upcoming ? dateLabel : "ввести пароль")}
+          aria-label={name + " — ввести пароль"}
           id={"gate-" + sectionOf(day)}
         >
           <span className="frost-medallion">
@@ -58,7 +54,7 @@ function FrostedStreet({
           </span>
           <span className="frost-name">{name}</span>
           <span className="frost-action">
-            {upcoming ? dateLabel : <>Ввести пароль <ChevronRight size={14} /></>}
+            Ввести пароль <ChevronRight size={14} />
           </span>
         </button>
       )}
@@ -275,7 +271,6 @@ export default function Street() {
               <FrostedStreet
                 sealed={!auth || !!status.gates?.[h]}
                 name={home}
-                today={status.today}
                 day={firstDayOfSection(h)}
                 onEnter={() => choose(firstDayOfSection(h), "challenge")}
               >
@@ -347,7 +342,6 @@ export default function Street() {
             sealed={!auth || !!status.gates?.[5]}
             name={sections[5]}
             day={31}
-            today={status.today}
             finale
             onEnter={() => choose(31, status.days[30])}
           >
@@ -409,6 +403,7 @@ export default function Street() {
             />
           ) : modal === "challenge" ? (
             <Challenge
+              today={status.today}
               day={day}
               name={sections[sectionOf(day)]}
               onUnlock={async () => {

@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { RussianInput } from "./russian-input";
 import { api } from "./shared";
-export function Challenge({ day, name, onUnlock }) {
+export function Challenge({ day, today, name, onUnlock }) {
   const [task, setTask] = useState(null),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
@@ -18,7 +18,7 @@ export function Challenge({ day, name, onUnlock }) {
     return () => {
       active = false;
     };
-  }, [day]);
+  }, [day, today]);
   async function submit(e) {
     e.preventDefault();
     setBusy(true);
@@ -43,7 +43,7 @@ export function Challenge({ day, name, onUnlock }) {
       {!task && !error && <p>Загружаем задание…</p>}
       {task && (
         <>
-          <p>{task.text || "Введи пароль этой улочки."}</p>
+          <p>{task.opensOn ? "Задание появится " + task.opensOn + " декабря." : task.text || "Введи пароль этой улочки."}</p>
           {task.image && <img src={task.image} alt="Иллюстрация к заданию" />}
           <RussianInput
             label="Пароль улочки"

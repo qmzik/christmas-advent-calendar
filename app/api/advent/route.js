@@ -239,7 +239,11 @@ async function handle(req, post) {
   if (!Number.isInteger(day) || day < 1 || day > 31) return json({}, 400);
   const index = sectionOf(day);
   if (action?.startsWith("challenge")) {
-    if (!editor && today < firstDayOfSection(index)) return json({error: "Задание откроется "+firstDayOfSection(index)+" декабря."}, 403);
+    const opensOn = firstDayOfSection(index);
+    if (!editor && today < opensOn && !post) {
+      if (action === "challenge") return json({ opensOn });
+      if (action === "challenge-image") return json({}, 404);
+    }
     return challengeRequest(
       req,
       action,
