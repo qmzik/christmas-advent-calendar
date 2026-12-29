@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { Eye, Gift, Save } from "lucide-react";
-import { api, Brand, Dialog, Login, Postcard } from "../shared";
+import { calendarBase, api, Brand, Dialog, Login, Postcard } from "../shared";
 
 import { prepare } from "../../lib/prepare-photo";
 const newGift = () => ({
@@ -180,7 +180,7 @@ export default function Editor() {
             <h1>Мастерская открыток</h1>
             <a
               className="challenge-link"
-              href="/editor/streets"
+              href={calendarBase+"/editor/streets/"}
               onClick={(e) => {
                 if (
                   dirty &&

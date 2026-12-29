@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { api, Brand, Login } from "../../shared";
+import { calendarBase, api, Brand, Login } from "../../shared";
 import { sections } from "../../../lib/streets";
 import { prepare } from "../../../lib/prepare-photo";
 export default function StreetEditor() {
@@ -86,7 +86,7 @@ export default function StreetEditor() {
         ) : (
           <div className="workbench">
             <a
-              href="/editor"
+              href={calendarBase+"/editor/"}
               className="challenge-link"
               onClick={(e) => {
                 if (

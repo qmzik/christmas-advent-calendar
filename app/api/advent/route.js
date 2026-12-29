@@ -29,9 +29,14 @@ function sign(role, expiry) {
     .update([role, expiry, password(role)].join("|"))
     .digest("hex");
 }
+// Set this only after the destination Pages account has been verified.
+function fromPages(req) {
+  return !!process.env.CALENDAR_PAGES_ORIGIN && req.headers.get("origin") === process.env.CALENDAR_PAGES_ORIGIN;
+}
 function signedIn(req, role) {
   if (!password(role) || !process.env.SESSION_SECRET) return false;
-  const [expiry, sig] = (req.cookies.get("advent_" + role)?.value || "").split(
+  const ticket = fromPages(req) ? req.headers.get("authorization")?.replace(/^Bearer /,"") : req.cookies.get("advent_" + role)?.value;
+  const [expiry, sig] = (ticket || "").split(
     ".",
   );
   return Number(expiry) > Date.now() && !!sig && same(sig, sign(role, expiry));
@@ -99,10 +104,15 @@ function mac(...parts) {
 const normalizeAnswer = (value) =>
   value.normalize("NFC").trim().toLocaleLowerCase("ru").replaceAll("ё", "е");
 function needsAnswer(req, index, gate) {
+  let grant = req.cookies.get("street_" + index)?.value;
+  if (fromPages(req)) {
+    const grants = req.headers.get("x-street-grants");
+    grant = grants ? JSON.parse(grants)?.[index] : req.headers.get("x-street-grant");
+  }
   return (
     !!gate?.digest &&
     !same(
-      req.cookies.get("street_" + index)?.value || "",
+      typeof grant === "string" ? grant : "",
       mac("grant", index, gate.digest),
     )
   );
@@ -173,7 +183,7 @@ async function challengeRequest(req, action, post, editor, day, gate) {
       )
     )
       return json({ error: "Пароль не подошёл. Попробуй ещё раз." }, 403);
-    const res = json({ ok: true });
+    const res = json(fromPages(req) ? {ok:true,grant:mac("grant",index,gate.digest)} : {ok:true});
     res.cookies.set("street_" + index, mac("grant", index, gate.digest), {
       httpOnly: true,
       sameSite: "strict",
@@ -194,6 +204,7 @@ async function handle(req, post) {
   if (
     post &&
     req.headers.get("origin") &&
+    !fromPages(req) &&
     new URL(req.headers.get("origin")).host !== req.headers.get("host")
   )
     return json({}, 403);
@@ -204,7 +215,7 @@ async function handle(req, post) {
     if (typeof value !== "string" || !same(value, password(role)))
       return json({ error: "Пароль не подошёл. Попробуй ещё раз." }, 401);
     const expiry = Date.now() + 60 * 86400000;
-    const res = json({ ok: true });
+    const res = json(fromPages(req) ? {ok:true,ticket:expiry+"."+sign(role,expiry)} : {ok:true});
     res.cookies.set("advent_" + role, expiry + "." + sign(role, expiry), {
       httpOnly: true,
       sameSite: "strict",
@@ -351,5 +362,16 @@ async function serve(req, post) {
     );
   }
 }
-export const GET = (req) => serve(req, false);
-export const POST = (req) => serve(req, true);
+export const GET = async (req) => cors(req,await serve(req,false));
+export const POST = async (req) => cors(req,await serve(req,true));
+
+function cors(req,response) {
+  if(fromPages(req)) {
+    response.headers.set("Access-Control-Allow-Origin",process.env.CALENDAR_PAGES_ORIGIN);
+    response.headers.set("Vary","Origin");
+    response.headers.set("Access-Control-Allow-Methods","GET, POST, OPTIONS");
+    response.headers.set("Access-Control-Allow-Headers","Authorization, Content-Type, X-Street-Grant, X-Street-Grants");
+  }
+  return response;
+}
+export function OPTIONS(req) {return cors(req,new Response(null,{status:fromPages(req)?204:403}));}

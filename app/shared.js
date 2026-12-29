@@ -3,6 +3,21 @@ import { useEffect, useRef, useState } from "react";
 import { RussianInput } from "./russian-input";
 import { X, KeyRound, ArrowRight } from "lucide-react";
 
+export const calendarBase = process.env.NEXT_PUBLIC_CALENDAR_BASE || "";
+const apiOrigin = process.env.NEXT_PUBLIC_CALENDAR_API || "";
+
+async function inlinePhoto(item, headers) {
+  if (!item?.image?.startsWith("/api/advent?")) return;
+  const response = await fetch(apiOrigin + item.image, {headers, credentials:"omit",cache:"no-store"});
+  if (!response.ok) throw new Error("Не удалось загрузить фотографию.");
+  const blob = await response.blob();
+  item.image = await new Promise((resolve,reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(blob);
+  });
+}
 export async function api(
   action,
   { editor = false, day, method = "GET", body } = {},
@@ -10,12 +25,24 @@ export async function api(
   const q = new URLSearchParams({ action });
   if (editor) q.set("editor", "1");
   if (day) q.set("day", day);
-  const r = await fetch("/api/advent?" + q, {
+  const role = editor ? "editor" : "reader";
+  const storageKey = "advent:"+calendarBase+":"+role;
+  const headers = {};
+  if(apiOrigin) {
+    const ticket = sessionStorage.getItem(storageKey);
+    if(ticket) headers.Authorization = "Bearer "+ticket;
+    if(day && !editor) {
+      const grant=sessionStorage.getItem(storageKey+":street:"+Math.floor((day-1)/6));
+      if(grant) headers["X-Street-Grant"]=grant;
+    }
+    if(!editor && action==="status") headers["X-Street-Grants"]=JSON.stringify(Array.from({length:6},(_,i)=>sessionStorage.getItem(storageKey+":street:"+i)));
+  }
+  const r = await fetch(apiOrigin + "/api/advent?" + q, {
+    credentials: apiOrigin ? "omit" : "same-origin",
     method,
     body,
     cache: "no-store",
-    headers:
-      typeof body === "string" ? { "Content-Type": "application/json" } : {},
+    headers: {...headers,...(typeof body === "string" ? { "Content-Type": "application/json" } : {})},
   });
   const result = await r.json().catch(() => ({}));
   if (!r.ok)
@@ -23,6 +50,11 @@ export async function api(
       new Error(result.error || "Не удалось выполнить запрос."),
       { status: r.status },
     );
+  if(apiOrigin) {
+    if(result.ticket) sessionStorage.setItem(storageKey,result.ticket);
+    if(result.grant) sessionStorage.setItem(storageKey+":street:"+Math.floor((day-1)/6),result.grant);
+    if(action==="card" || action==="challenge") await Promise.all([result,...(result.gifts||[])].map(item=>inlinePhoto(item,headers)));
+  }
   return result;
 }
 export function Monogram() {
@@ -30,7 +62,7 @@ export function Monogram() {
 }
 export function Brand() {
   return (
-    <a className="brand" href="/">
+    <a className="brand" href={calendarBase+"/"}>
       <Monogram />
       Декабрь для Алёны
     </a>

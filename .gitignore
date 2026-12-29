@@ -5,3 +5,5 @@ node_modules/
 !.env.example
 .advent-data/
 .vercel
+.pages-build-*/
+dist-pages/
