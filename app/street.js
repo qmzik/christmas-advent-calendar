@@ -98,31 +98,51 @@ export default function Street() {
   useEffect(() => {
     setMotion(localStorage.getItem("snow") !== "off");
     const check = () => refresh().catch((e) => setError(e.message));
+    // Recheck on return and at the calendar's midnight, rather than every minute.
+    let timer;
+    function scheduleMidnight() {
+      clearTimeout(timer);
+      const clock = new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Asia/Yekaterinburg", hourCycle: "h23",
+        hour: "2-digit", minute: "2-digit", second: "2-digit",
+      }).format(new Date()).split(":").map(Number);
+      const secondsLeft = 86400 - clock[0] * 3600 - clock[1] * 60 - clock[2];
+      timer = setTimeout(() => {
+        if (!document.hidden) check();
+        scheduleMidnight();
+      }, secondsLeft * 1000 + 100);
+    }
+    function onVisible() {
+      if (!document.hidden) {
+        check();
+        scheduleMidnight();
+      }
+    }
     check();
-    const t = setInterval(check, 60000);
-    window.addEventListener("focus", check);
+    scheduleMidnight();
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
-      clearInterval(t);
-      window.removeEventListener("focus", check);
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, []);
   async function choose(d, s) {
     if (busy.current) return;
     setDay(d);
     setCard(null);
-    if (status.gates?.[sectionOf(d)]) {
-      setModal("challenge");
-      return;
-    }
-    if (!["ready", "opened"].includes(s)) {
-      setModal(s);
-      return;
-    }
     busy.current = true;
     try {
+      // An editor can publish a waiting card while this tab stays open.
+      const current = s === "waiting" ? await refresh() : status;
+      if (!current) { setModal("login"); return; }
+      if (current.gates?.[sectionOf(d)]) { setModal("challenge"); return; }
+      const state = current.days[d - 1];
+      if (!["ready", "opened"].includes(state)) { setModal(state); return; }
       setCard(await api("card", { day: d, method: "POST" }));
       setModal("card");
-      await refresh();
+      setStatus(previous => ({
+        ...previous, days: previous.days.map((value, i) => i === d - 1 ? "opened" : value),
+      }));
     } catch (e) {
       setError(e.message);
     } finally {
